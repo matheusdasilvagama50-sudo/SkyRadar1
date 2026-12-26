@@ -1,47 +1,95 @@
-const { fetchJson, cached, checkPassword } = require("./_shared");
+
+const {
+  fetchJson,
+  cached,
+  cleanAircraft,
+  checkPassword
+} = require("./_shared");
+
+const MODELS = {
+  "AIRBUS A380": "A388",
+  "A380": "A388",
+  "AIRBUS A320": "A320",
+  "A320": "A320",
+  "AIRBUS A320NEO": "A20N",
+  "A320NEO": "A20N",
+  "AIRBUS A321": "A321",
+  "A321": "A321",
+  "AIRBUS A350": "A359",
+  "A350": "A359",
+  "AIRBUS A350-1000": "A35K",
+  "AIRBUS A330": "A333",
+  "A330": "A333",
+  "BOEING 737": "B737",
+  "737": "B737",
+  "BOEING 737-800": "B738",
+  "737-800": "B738",
+  "BOEING 737 MAX 8": "B38M",
+  "737 MAX 8": "B38M",
+  "BOEING 777": "B772",
+  "777": "B772",
+  "BOEING 777-300ER": "B77W",
+  "777-300ER": "B77W",
+  "BOEING 787": "B789",
+  "787": "B789",
+  "BOEING 787-9": "B789",
+  "EMBRAER 190": "E190",
+  "E190": "E190",
+  "EMBRAER 195": "E195",
+  "E195": "E195",
+  "ATR 72": "AT76",
+  "ATR72": "AT76"
+};
 
 module.exports = async (req, res) => {
-  res.setHeader("Cache-Control", "public, s-maxage=3600, stale-while-revalidate=86400");
+  res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
 
   if (!checkPassword(req, res)) return;
 
   try {
-    const type = String(req.query.q || "")
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9-]/g, "")
-      .slice(0, 10);
+    const raw = String(
+      req.query.type || req.query.q || ""
+    ).trim().toUpperCase();
 
-    if (!type) {
+    if (!raw) {
       return res.status(400).json({
-        error: "Informe o modelo da aeronave."
+        error: "Digite o modelo da aeronave."
       });
     }
 
-    const key = `type:${type}`;
+    const normalized = raw.replace(/\s+/g, " ");
+    const type = MODELS[normalized] ||
+      normalized.replace(/[^A-Z0-9]/g, "");
 
-    const result = await cached(key, async () => {
-      const data = await fetchJson(
+    if (type.length < 2 || type.length > 8) {
+      return res.status(400).json({
+        error: "Modelo inválido."
+      });
+    }
+
+    const data = await cached(
+      `type:${type}`,
+      () => fetchJson(
         `https://api.adsb.lol/v2/type/${encodeURIComponent(type)}`
-      );
+      )
+    );
 
-      return data;
-    });
+    const aircraft = cleanAircraft(data.ac);
 
     return res.status(200).json({
-      aircraft: result.ac || [],
-      total: result.total || 0,
+      aircraft,
+      total: aircraft.length,
       type,
+      searchedName: raw,
       source: "ADSB.lol",
       updatedAt: Date.now()
     });
 
-  } catch (e) {
+  } catch (error) {
     return res.status(502).json({
-      error: "Não foi possível consultar aeronaves desse modelo.",
-      detail: e.message
+      error: "Não foi possível pesquisar esse modelo.",
+      detail: error.message
     });
   }
 };
-

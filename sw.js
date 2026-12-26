@@ -1,38 +1,62 @@
 
-const CACHE_NAME = "skyradar-v1";
+const CACHE_NAME = "skyradar-v2";
 
 const APP_FILES = [
   "/",
   "/index.html",
   "/styles.css",
   "/app.js",
-  "/manifest.webmanifest"
+  "/pwa.js",
+  "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/icon-512-maskable.png"
 ];
 
 // Instalação
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(APP_FILES);
-    })
-  );
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
 
-  self.skipWaiting();
+      // Arquivos são armazenados individualmente.
+      // Um arquivo ausente não cancela toda a instalação.
+      await Promise.all(
+        APP_FILES.map(async (file) => {
+          try {
+            const response = await fetch(file, {
+              cache: "reload"
+            });
+
+            if (response.ok) {
+              await cache.put(file, response);
+            }
+          } catch (error) {
+            console.warn("Não foi possível armazenar:", file);
+          }
+        })
+      );
+
+      await self.skipWaiting();
+    })()
+  );
 });
 
-// Ativação e limpeza de versões antigas
+// Ativação
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
+    (async () => {
+      const keys = await caches.keys();
+
+      await Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) => key.startsWith("skyradar-") && key !== CACHE_NAME)
           .map((key) => caches.delete(key))
       );
-    })
-  );
 
-  self.clients.claim();
+      await self.clients.claim();
+    })()
+  );
 });
 
 // Requisições
@@ -40,7 +64,6 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
 
-  // Nunca armazenar APIs ou dados de aeronaves
   if (
     request.method !== "GET" ||
     url.origin !== self.location.origin ||
@@ -49,7 +72,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navegação: tenta buscar a versão atual no servidor
+  // Navegação
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(async () => {
@@ -61,7 +84,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Arquivos estáticos: rede primeiro, cache como alternativa
+  // Arquivos estáticos
   event.respondWith(
     fetch(request)
       .then((response) => {

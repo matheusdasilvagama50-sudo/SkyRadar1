@@ -1,12 +1,17 @@
 
 const { fetchJson, checkPassword } = require("./_shared");
 
+// Cole sua chave NOVA da Aviationstack aqui.
+// Não utilize a chave que já foi exposta.
+const AVIATIONSTACK_API_KEY = "7eb28331359b28fb4c7781f88bd5e690";
+
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
 
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
+
     return res.status(405).json({
       error: "Método não permitido."
     });
@@ -14,11 +19,12 @@ module.exports = async (req, res) => {
 
   if (!checkPassword(req, res)) return;
 
-  const apiKey = process.env.AVIATIONSTACK_API_KEY;
-
-  if (!apiKey) {
+  if (
+    !AVIATIONSTACK_API_KEY ||
+    AVIATIONSTACK_API_KEY === "7eb28331359b28fb4c7781f88bd5e690"
+  ) {
     return res.status(500).json({
-      error: "Chave Aviationstack não configurada."
+      error: "Configure a chave da Aviationstack no arquivo."
     });
   }
 
@@ -36,16 +42,18 @@ module.exports = async (req, res) => {
 
   try {
     const params = new URLSearchParams({
-      access_key: apiKey,
+      access_key: AVIATIONSTACK_API_KEY,
       flight_icao: flight
     });
 
     const url =
-      `https://api.aviationstack.com/v1/flights?${params}`;
+      `https://api.aviationstack.com/v1/flights?${params.toString()}`;
 
     const data = await fetchJson(url);
 
     if (data.error) {
+      console.error("Aviationstack:", data.error);
+
       return res.status(502).json({
         error: "Erro retornado pela Aviationstack.",
         detail: data.error.message || "Consulta indisponível."

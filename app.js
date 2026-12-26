@@ -49,8 +49,83 @@ async function loadArea(lat=center.lat,lon=center.lon,zoom=7){center={lat,lon};s
 let userMarker=null;
 function locate(){if(!navigator.geolocation){setStatus("Este navegador não oferece geolocalização.");return}setStatus("Aguardando permissão de localização…");navigator.geolocation.getCurrentPosition(p=>{userLocation={lat:p.coords.latitude,lon:p.coords.longitude};center=userLocation;if(userMarker)map.removeLayer(userMarker);userMarker=L.circleMarker([center.lat,center.lon],{radius:7,color:"#fff",weight:2,fillColor:"#54a8ff",fillOpacity:1}).addTo(map).bindPopup("Sua localização");loadArea(center.lat,center.lon,9)},e=>setStatus(e.code===1?"Permissão de localização negada. Pesquise uma cidade manualmente.":"Não foi possível obter sua localização."),{enableHighAccuracy:true,timeout:15000,maximumAge:60000})}
 async function searchLocation(){const q=$("#locationInput").value.trim();if(!q)return setStatus("Digite uma cidade, país ou aeroporto.");setStatus("Localizando região…");try{const d=await api(`/api/geocode?q=${encodeURIComponent(q)}`);if(!d.results.length)return setStatus("Localização não encontrada.");const r=d.results[0];$("#locationInput").value=r.name.split(",").slice(0,3).join(",");await loadArea(r.lat,r.lon,8)}catch(e){setStatus(e.message)}}
-async function searchType(){const q=$("#typeInput").value.trim().toUpperCase();if(!q)return setStatus("Digite o código ICAO do modelo, por exemplo A388 para Airbus A380.");setStatus("Buscando aeronaves desse modelo…");try{const d=await api(`/api/type?type=${encodeURIComponent(q)}`);aircraft=d.aircraft||[];renderMap();renderList();if(aircraft[0]){center={lat:aircraft[0].lat,lon:aircraft[0].lon};map.setView([center.lat,center.lon],5)}$("#lastUpdate").textContent="Busca por modelo";setStatus(`${aircraft.length} aeronave(s) encontradas na cobertura da fonte.`)}catch(e){setStatus(e.message)}}
-async function searchFlight(){const q=$("#flightInput").value.trim();if(!q)return setStatus("Digite um callsign, por exemplo UAE123.");setStatus("Buscando voo…");try{const d=await api(`/api/callsign?q=${encodeURIComponent(q)}`);aircraft=d.aircraft||[];renderMap();renderList();if(aircraft[0]){center={lat:aircraft[0].lat,lon:aircraft[0].lon};map.setView([center.lat,center.lon],7)}setStatus(`${aircraft.length} resultado(s) para ${q}.`)}catch(e){setStatus("Voo não encontrado ou não está sendo recebido neste momento.")}}
+function normalizeAircraftType(value) {
+ const q=value.trim().toUpperCase().replace(/[‐‑–—]/g,"-").replace(/\s+/g," ");
+ const aliases=[
+  [/^(AIRBUS\s*)?A380(?:-800)?$/,"A388"],
+  [/^(AIRBUS\s*)?A320(?:-200)?$/,"A320"],
+  [/^(AIRBUS\s*)?A320\s*NEO$/,"A20N"],
+  [/^(AIRBUS\s*)?A321\s*NEO$/,"A21N"],
+  [/^(AIRBUS\s*)?A321(?:-200)?$/,"A321"],
+  [/^(AIRBUS\s*)?A330(?:-300)?$/,"A333"],
+  [/^(AIRBUS\s*)?A330\s*NEO$/,"A339"],
+  [/^(AIRBUS\s*)?A350(?:-900)?$/,"A359"],
+  [/^(AIRBUS\s*)?A350-1000$/,"A35K"],
+  [/^(BOEING\s*)?737-800$/,"B738"],
+  [/^(BOEING\s*)?737\s*MAX\s*8$/,"B38M"],
+  [/^(BOEING\s*)?737\s*MAX\s*9$/,"B39M"],
+  [/^(BOEING\s*)?737-700$/,"B737"],
+  [/^(BOEING\s*)?747-400$/,"B744"],
+  [/^(BOEING\s*)?747-8$/,"B748"],
+  [/^(BOEING\s*)?767-300$/,"B763"],
+  [/^(BOEING\s*)?777-200$/,"B772"],
+  [/^(BOEING\s*)?777-300ER$/,"B77W"],
+  [/^(BOEING\s*)?787-8$/,"B788"],
+  [/^(BOEING\s*)?787-9$/,"B789"],
+  [/^(BOEING\s*)?787-10$/,"B78X"],
+  [/^(EMBRAER\s*)?E190$/,"E190"],
+  [/^(EMBRAER\s*)?E195-E2?$/,"E195"],
+  [/^(ATR\s*)?72-600$/,"AT76"],
+  [/^(ATR\s*)?72$/,"AT76"]
+ ];
+ for(const [pattern,code] of aliases){if(pattern.test(q))return code;}
+ return q.replace(/[^A-Z0-9]/g,"");
+}
+function normalizeAirlineCallsign(value) {
+ const q=value.trim().toUpperCase();
+ const airlines={
+  "GOL":"GLO","GOL LINHAS AEREAS":"GLO","GOL LINHAS AÉREAS":"GLO",
+  "LATAM":"LAN","LATAM AIRLINES":"LAN","AZUL":"AZU","AZUL LINHAS AEREAS":"AZU",
+  "EMIRATES":"UAE","QATAR":"QTR","QATAR AIRWAYS":"QTR",
+  "LUFTHANSA":"DLH","AMERICAN":"AAL","AMERICAN AIRLINES":"AAL",
+  "UNITED":"UAL","UNITED AIRLINES":"UAL","DELTA":"DAL","DELTA AIR LINES":"DAL",
+  "BRITISH AIRWAYS":"BAW","AIR FRANCE":"AFR","KLM":"KLM",
+  "TURKISH AIRLINES":"THY","RYANAIR":"RYR","EASYJET":"EZY",
+  "SINGAPORE AIRLINES":"SIA","QANTAS":"QFA","AIR CANADA":"ACA",
+  "AVIANCA":"AVA","COPA":"CMP","COPA AIRLINES":"CMP",
+  "AEROMEXICO":"AMX","IBERIA":"IBE","TAP":"TAP","TAP AIR PORTUGAL":"TAP",
+  "ETIHAD":"ETD","SAUDIA":"SVA","AIR INDIA":"AIC","INDIGO":"IGO",
+  "JAPAN AIRLINES":"JAL","ANA":"ANA","KOREAN AIR":"KAL","AIR CHINA":"CCA"
+ };
+ return airlines[q]||q.replace(/[^A-Z0-9]/g,"");
+}
+async function searchType(){
+ const raw=$("#typeInput").value.trim();
+ if(!raw)return setStatus("Digite um modelo, por exemplo Airbus A380 ou Boeing 737-800.");
+ const q=normalizeAircraftType(raw);
+ if(!q)return setStatus("Modelo de aeronave inválido.");
+ setStatus(`Buscando ${raw} (${q})…`);
+ try{
+  const d=await api(`/api/type?type=${encodeURIComponent(q)}`);
+  aircraft=d.aircraft||[];renderMap();renderList();
+  if(aircraft[0]){center={lat:aircraft[0].lat,lon:aircraft[0].lon};map.setView([center.lat,center.lon],5)}
+  $("#lastUpdate").textContent="Busca por modelo";
+  setStatus(`${aircraft.length} aeronave(s) do modelo ${raw} encontradas na cobertura da fonte.`);
+ }catch(e){setStatus(e.message||"Não foi possível buscar esse modelo.")}
+}
+async function searchFlight(){
+ const raw=$("#flightInput").value.trim();
+ if(!raw)return setStatus("Digite um callsign ou companhia aérea, por exemplo UAE123 ou GOL.");
+ const q=normalizeAirlineCallsign(raw);
+ setStatus(`Buscando ${raw}…`);
+ try{
+  const d=await api(`/api/callsign?q=${encodeURIComponent(q)}`);
+  aircraft=d.aircraft||[];renderMap();renderList();
+  if(aircraft[0]){center={lat:aircraft[0].lat,lon:aircraft[0].lon};map.setView([center.lat,center.lon],7)}
+  $("#lastUpdate").textContent="Busca por voo/companhia";
+  setStatus(`${aircraft.length} resultado(s) para ${raw}.`);
+ }catch(e){setStatus("Voo ou companhia não encontrado(a), ou nenhuma aeronave está sendo recebida neste momento.")}
+}
 function airportText(x){if(!x)return"Não informado";return [x.municipality,x.iata_code?`(${x.iata_code})`:null,x.name].filter(Boolean).join(" · ")||"Não informado"}
 function etaText(a,dest){const lat=Number(dest?.latitude),lon=Number(dest?.longitude);if(!Number.isFinite(lat)||!Number.isFinite(lon)||!Number.isFinite(a.speed)||a.speed<30)return"Não disponível";const km=haversine(a.lat,a.lon,lat,lon),speed=a.speed*1.852;if(!Number.isFinite(km)||km<0)return"Não disponível";const mins=Math.round(km/speed*60);if(mins>900)return"Não confiável";const arrival=new Date(Date.now()+mins*60000);return `${mins<60?`${mins} min`:`${Math.floor(mins/60)}h ${String(mins%60).padStart(2,"0")} min`} · ${arrival.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}`}
 async function getRoute(a){if(!a.callsign)return null;if(routeCache.has(a.callsign))return routeCache.get(a.callsign);try{const d=await api(`/api/route?callsign=${encodeURIComponent(a.callsign)}`);routeCache.set(a.callsign,d.route||null);return d.route||null}catch{return null}}
@@ -100,7 +175,7 @@ function updateAR(){
   if(elev===null)return false; // sem altitude confiável não dá pra confirmar a posição vertical — não mostra
   if(angleDiff(elev,pitch)>=14)return false; // câmera apontada pro chão (pitch bem negativo) nunca bate com elevação de avião
   return true;
- }).sort((a,b)=>distKm(a)-distKm(b)).slice(0,4);
+ }).sort((a,b)=>distKm(a)-distKm(b)).slice(0,1);
  const cards=$("#arCards");cards.innerHTML=matches.length?matches.map((a,i)=>{const company=airlineGuess(a);return `<button type="button" class="ar-aircraft-card" data-ar-hex="${esc(a.hex)}"><span class="ar-card-photo"><span class="ar-photo-fallback">✈</span><img data-photo-hex="${esc(a.hex)}" alt="Foto da aeronave" loading="lazy"></span><span class="ar-card-copy"><b>${esc(company)}</b><small>${esc(a.callsign||a.registration||"Voo sem identificação")} · ${esc(a.type||"Modelo não identificado")}</small><small>${kmh(a)} · ${fmtAlt(a)} · ${Math.round(distKm(a))} km</small><small>${flightPhase(a).label}</small></span><span class="ar-card-chevron">›</span></button>`}).join(""):'<div class="ar-empty">Nenhuma aeronave alinhada com a câmera agora.</div>';
  cards.querySelectorAll("[data-ar-hex]").forEach(el=>el.addEventListener("click",()=>{const a=aircraft.find(x=>x.hex===el.dataset.arHex);if(a)showDetails(a)}));
  hydratePhotoImages(cards);

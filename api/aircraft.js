@@ -1,3 +1,4 @@
+
 const {
   fetchJson,
   cached,
@@ -7,11 +8,13 @@ const {
 } = require("./_shared");
 
 module.exports = async (req, res) => {
-  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.setHeader("Pragma", "no-cache");
   res.setHeader("X-Content-Type-Options", "nosniff");
 
   if (req.method !== "GET") {
     res.setHeader("Allow", "GET");
+
     return res.status(405).json({
       error: "Método não permitido."
     });
@@ -22,6 +25,7 @@ module.exports = async (req, res) => {
   try {
     const lat = safeNum(req.query.lat, -90, 90);
     const lon = safeNum(req.query.lon, -180, 180);
+
     const radius = Math.round(
       safeNum(req.query.radius, 1, 250) || 100
     );
@@ -32,24 +36,30 @@ module.exports = async (req, res) => {
       });
     }
 
-    const key = `area:${lat.toFixed(2)}:${lon.toFixed(2)}:${radius}`;
+    const key = `aircraft:${lat.toFixed(2)}:${lon.toFixed(2)}:${radius}`;
 
-    const data = await cached(key, async () => {
-      return await fetchJson(
-        `https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`
-      );
-    });
+    const result = await cached(
+      key,
+      async () => {
+        const data = await fetchJson(
+          `https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`
+        );
 
-    const aircraft = cleanAircraft(
-      Array.isArray(data?.ac) ? data.ac : []
+        return {
+          aircraft: cleanAircraft(
+            Array.isArray(data?.ac) ? data.ac : []
+          ),
+          source: "ADSB.lol"
+        };
+      },
+      10 * 1000
     );
 
     return res.status(200).json({
-      aircraft,
-      total: aircraft.length,
-      source: "ADSB.lol",
-      updatedAt: Date.now(),
-      cached: true
+      aircraft: result.aircraft,
+      total: result.aircraft.length,
+      source: result.source,
+      updatedAt: Date.now()
     });
 
   } catch (error) {

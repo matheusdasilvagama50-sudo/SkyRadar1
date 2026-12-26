@@ -3,9 +3,9 @@
   "name": "skyradar-vercel",
   "version": "1.0.0",
   "private": true,
-  "description": "SkyRadar - radar de aeronaves, versão serverless para Vercel",
+  "description": "SkyRadar - radar de aeronaves",
   "dependencies": {},
   "engines": {
-    "node": "18.x"
+    "node": "26.x"
   }
 }

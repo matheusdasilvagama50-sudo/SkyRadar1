@@ -1,5 +1,51 @@
 
-const { fetchJson, cached, cleanAircraft, checkPassword } = require("./_shared");
+const {
+  fetchJson,
+  cached,
+  cleanAircraft,
+  checkPassword
+} = require("./_shared");
+
+const AIRLINES = {
+  "EMIRATES": "UAE",
+  "GOL": "GLO",
+  "GOL LINHAS AEREAS": "GLO",
+  "LATAM": "LAN",
+  "LATAM AIRLINES": "LAN",
+  "AZUL": "AZU",
+  "AZUL LINHAS AEREAS": "AZU",
+  "QATAR": "QTR",
+  "QATAR AIRWAYS": "QTR",
+  "LUFTHANSA": "DLH",
+  "AMERICAN AIRLINES": "AAL",
+  "UNITED AIRLINES": "UAL",
+  "DELTA": "DAL",
+  "DELTA AIR LINES": "DAL",
+  "BRITISH AIRWAYS": "BAW",
+  "AIR FRANCE": "AFR",
+  "KLM": "KLM",
+  "TURKISH AIRLINES": "THY",
+  "RYANAIR": "RYR",
+  "EASYJET": "EZY",
+  "SINGAPORE AIRLINES": "SIA",
+  "QANTAS": "QFA",
+  "AIR CANADA": "ACA",
+  "AVIANCA": "AVA",
+  "COPA AIRLINES": "CMP",
+  "AEROMEXICO": "AMX",
+  "IBERIA": "IBE",
+  "TAP": "TAP",
+  "TAP AIR PORTUGAL": "TAP",
+  "ETIHAD": "ETD",
+  "ETIHAD AIRWAYS": "ETD",
+  "SAUDIA": "SVA",
+  "AIR INDIA": "AIC",
+  "INDIGO": "IGO",
+  "JAPAN AIRLINES": "JAL",
+  "ALL NIPPON AIRWAYS": "ANA",
+  "KOREAN AIR": "KAL",
+  "AIR CHINA": "CCA"
+};
 
 module.exports = async (req, res) => {
   res.setHeader("Cache-Control", "no-store");
@@ -8,35 +54,46 @@ module.exports = async (req, res) => {
   if (!checkPassword(req, res)) return;
 
   try {
-    const cs = String(req.query.q || "")
+    const raw = String(req.query.q || "")
       .trim()
       .toUpperCase()
-      .replace(/[^A-Z0-9 -]/g, "")
-      .slice(0, 16);
+      .replace(/\s+/g, " ");
 
-    if (cs.length < 2) {
+    if (raw.length < 2) {
       return res.status(400).json({
-        error: "Digite pelo menos 2 caracteres do callsign."
+        error: "Digite um voo ou nome de companhia aérea."
       });
     }
 
-    const key = `callsign:${cs}`;
+    const normalized = raw.replace(/[^A-Z0-9 ]/g, "");
+    const airlinePrefix = AIRLINES[normalized];
 
-    const data = await cached(key, () =>
-      fetchJson(`https://api.adsb.lol/v2/callsign/${encodeURIComponent(cs)}`)
+    const search = airlinePrefix || raw
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 12);
+
+    const data = await cached(
+      `callsign:${search}`,
+      () => fetchJson(
+        `https://api.adsb.lol/v2/callsign/${encodeURIComponent(search)}`
+      )
     );
 
+    const aircraft = cleanAircraft(data.ac);
+
     return res.status(200).json({
-      aircraft: cleanAircraft(data.ac),
-      total: data.total || 0,
+      aircraft,
+      total: aircraft.length,
+      search: raw,
+      airlinePrefix: airlinePrefix || null,
       source: "ADSB.lol",
       updatedAt: Date.now()
     });
 
-  } catch (e) {
+  } catch (error) {
     return res.status(502).json({
-      error: "Não foi possível consultar a fonte de dados agora.",
-      detail: e.message
+      error: "Não foi possível pesquisar esse voo ou companhia.",
+      detail: error.message
     });
   }
 };

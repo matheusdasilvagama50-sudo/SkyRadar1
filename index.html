@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="pt-BR">
 <head>
@@ -5,18 +6,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#080d18">
 <meta name="description" content="SkyRadar - acompanhe aeronaves próximas e no mundo.">
+
 <title>SkyRadar — Radar de Aviação</title>
+
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
 
 <link rel="preconnect" href="https://unpkg.com">
 <link rel="preconnect" href="https://tile.openstreetmap.org">
+
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/styles.css">
 </head>
 
 <body>
+
 <div class="app-shell">
 
 <header class="topbar">
+
   <a class="brand" href="#">
     <span class="brand-mark">✈</span>
     <span>SKY<span>RADAR</span><small>LIVE AIR TRAFFIC</small></span>
@@ -27,15 +36,23 @@
     <span class="live-label">DADOS ADS-B</span>
     <button class="icon-btn" id="settingsBtn" title="Configurações">⚙</button>
   </div>
+
 </header>
 
 <main>
 
 <section class="hero">
+
  <div>
-  <div class="eyebrow"><span class="pulse"></span> RADAR DE TRÁFEGO AÉREO</div>
+  <div class="eyebrow">
+   <span class="pulse"></span> RADAR DE TRÁFEGO AÉREO
+  </div>
+
   <h1>O céu está<br><em>em movimento.</em></h1>
-  <p>Acompanhe aeronaves em tempo quase real, explore o mapa e experimente o modo de realidade aumentada.</p>
+
+  <p>
+   Acompanhe aeronaves em tempo quase real, explore o mapa e experimente o modo de realidade aumentada.
+  </p>
  </div>
 
  <div class="hero-stat">
@@ -43,6 +60,7 @@
   <span>AERONAVES NA ÁREA</span>
   <small id="lastUpdate">Aguardando localização</small>
  </div>
+
 </section>
 
 <section class="search-panel panel">
@@ -218,7 +236,6 @@
 
 <div id="detailModal" class="modal hidden">
  <div class="modal-backdrop" id="modalBackdrop"></div>
-
  <div class="detail-card">
   <button class="modal-close" id="closeDetail">✕</button>
   <div id="detailContent"></div>
@@ -248,6 +265,7 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="/app.js"></script>
+<script src="/pwa.js"></script>
 
 </body>
 </html>

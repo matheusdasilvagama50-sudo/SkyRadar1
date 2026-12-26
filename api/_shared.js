@@ -19,14 +19,16 @@ async function fetchJson(url, headers = {}) {
   return response.json();
 }
 
-async function cached(key, loader) {
+// Agora cada consulta pode ter seu próprio tempo de cache.
+async function cached(key, loader, ttlMs = CACHE_MS) {
   const old = cache.get(key);
 
-  if (old && Date.now() - old.time < CACHE_MS) {
+  if (old && Date.now() - old.time < ttlMs) {
     return old.value;
   }
 
   const value = await loader();
+
   cache.set(key, {
     time: Date.now(),
     value
@@ -97,7 +99,6 @@ function checkPassword(req, res) {
   return true;
 }
 
-// Busca fotografia real no Planespotters
 async function fetchPlanespottersPhoto(kind, value) {
   if (!value) return null;
 
@@ -134,7 +135,6 @@ async function fetchPlanespottersPhoto(kind, value) {
   }
 }
 
-// Prioridade: código HEX; alternativa: matrícula
 async function lookupAircraftPhoto({ hex, reg }) {
   let photo = null;
 

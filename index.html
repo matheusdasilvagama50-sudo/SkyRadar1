@@ -1,59 +1,253 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080d18"><meta name="description" content="SkyRadar - acompanhe aeronaves próximas e no mundo.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d18">
+<meta name="description" content="SkyRadar - acompanhe aeronaves próximas e no mundo.">
 <title>SkyRadar — Radar de Aviação</title>
-<link rel="preconnect" href="https://unpkg.com"><link rel="preconnect" href="https://tile.openstreetmap.org">
+
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://tile.openstreetmap.org">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="/styles.css">
 </head>
+
 <body>
 <div class="app-shell">
+
 <header class="topbar">
-  <a class="brand" href="#"><span class="brand-mark">✈</span><span>SKY<span>RADAR</span><small>LIVE AIR TRAFFIC</small></span></a>
-  <div class="top-actions"><span class="live-dot"></span><span class="live-label">DADOS ADS-B</span><button class="icon-btn" id="settingsBtn" title="Configurações">⚙</button></div>
+  <a class="brand" href="#">
+    <span class="brand-mark">✈</span>
+    <span>SKY<span>RADAR</span><small>LIVE AIR TRAFFIC</small></span>
+  </a>
+
+  <div class="top-actions">
+    <span class="live-dot"></span>
+    <span class="live-label">DADOS ADS-B</span>
+    <button class="icon-btn" id="settingsBtn" title="Configurações">⚙</button>
+  </div>
 </header>
+
 <main>
+
 <section class="hero">
- <div><div class="eyebrow"><span class="pulse"></span> RADAR DE TRÁFEGO AÉREO</div><h1>O céu está<br><em>em movimento.</em></h1><p>Acompanhe aeronaves em tempo quase real, explore o mapa e experimente o modo de realidade aumentada.</p></div>
- <div class="hero-stat"><strong id="totalCount">—</strong><span>AERONAVES NA ÁREA</span><small id="lastUpdate">Aguardando localização</small></div>
+ <div>
+  <div class="eyebrow"><span class="pulse"></span> RADAR DE TRÁFEGO AÉREO</div>
+  <h1>O céu está<br><em>em movimento.</em></h1>
+  <p>Acompanhe aeronaves em tempo quase real, explore o mapa e experimente o modo de realidade aumentada.</p>
+ </div>
+
+ <div class="hero-stat">
+  <strong id="totalCount">—</strong>
+  <span>AERONAVES NA ÁREA</span>
+  <small id="lastUpdate">Aguardando localização</small>
+ </div>
 </section>
+
 <section class="search-panel panel">
- <div class="panel-head"><div><span class="section-kicker">EXPLORE O TRÁFEGO</span><h2>Encontre aeronaves</h2></div><span class="pill">GRATUITO · SEM CADASTRO</span></div>
+
+ <div class="panel-head">
+  <div>
+   <span class="section-kicker">EXPLORE O TRÁFEGO</span>
+   <h2>Encontre aeronaves</h2>
+  </div>
+  <span class="pill">GRATUITO · SEM CADASTRO</span>
+ </div>
+
  <div class="search-grid">
-  <label class="field wide"><span>LOCALIZAÇÃO</span><div class="input-wrap"><span>⌖</span><input id="locationInput" placeholder="País, cidade ou aeroporto (ex.: França, Paris)"><button id="searchLocation" class="mini-btn">BUSCAR</button></div></label>
-  <label class="field"><span>MODELO / ICAO</span><input id="typeInput" placeholder="Ex.: A388 (Airbus A380)"></label>
-  <label class="field"><span>CALLSIGN / VOO</span><input id="flightInput" placeholder="Ex.: UAE123"></label>
+
+  <label class="field wide">
+   <span>LOCALIZAÇÃO</span>
+   <div class="input-wrap">
+    <span>⌖</span>
+    <input id="locationInput" placeholder="País, cidade ou aeroporto (ex.: França, Paris)">
+    <button id="searchLocation" class="mini-btn">BUSCAR</button>
+   </div>
+  </label>
+
+  <label class="field">
+   <span>MODELO / ICAO</span>
+   <input id="typeInput" placeholder="Ex.: A388 (Airbus A380)">
+  </label>
+
+  <label class="field">
+   <span>CALLSIGN / VOO</span>
+   <input id="flightInput" placeholder="Ex.: UAE123">
+  </label>
+
  </div>
- <div class="search-actions"><button class="btn btn-primary" id="nearbyBtn">⌖ Usar minha localização</button><button class="btn btn-ghost" id="typeSearchBtn">Buscar modelo</button><button class="btn btn-ghost" id="flightSearchBtn">Buscar voo</button></div>
- <p class="hint" id="statusText">A localização é opcional. Você também pode pesquisar qualquer cidade ou país.</p>
+
+ <div class="search-actions">
+  <button class="btn btn-primary" id="nearbyBtn">⌖ Usar minha localização</button>
+  <button class="btn btn-ghost" id="typeSearchBtn">Buscar modelo</button>
+  <button class="btn btn-ghost" id="flightSearchBtn">Buscar voo</button>
+ </div>
+
+ <p class="hint" id="statusText">
+  A localização é opcional. Você também pode pesquisar qualquer cidade ou país.
+ </p>
+
 </section>
+
 <section class="workspace">
+
  <div class="map-panel panel">
-  <div class="map-head"><div><span class="section-kicker">VISÃO AO VIVO</span><h2>Mapa de tráfego</h2></div><div class="map-tools"><button class="small-btn active" id="mapRefresh">↻ Atualizar</button><button class="small-btn" id="fullscreenBtn">⛶ Tela cheia</button></div></div>
-  <div id="map"></div><div class="map-legend"><span><i class="legend-plane"></i> Aeronave</span><span>Fonte: ADSB.lol</span><span id="mapRadius">Raio: 100 NM</span></div>
+
+  <div class="map-head">
+   <div>
+    <span class="section-kicker">VISÃO AO VIVO</span>
+    <h2>Mapa de tráfego</h2>
+   </div>
+
+   <div class="map-tools">
+    <button class="small-btn active" id="mapRefresh">↻ Atualizar</button>
+    <button class="small-btn" id="fullscreenBtn">⛶ Tela cheia</button>
+   </div>
+  </div>
+
+  <div id="map"></div>
+
+  <div class="map-legend">
+   <span><i class="legend-plane"></i> Aeronave</span>
+   <span>Fonte: ADSB.lol</span>
+   <span id="mapRadius">Raio: 100 NM</span>
+  </div>
+
  </div>
+
  <aside class="side-panel panel">
-  <div class="panel-head compact"><div><span class="section-kicker">TRÁFEGO DETECTADO</span><h2>Aeronaves <b id="listCount">0</b></h2></div><button id="sortBtn" class="small-btn">Mais próximas</button></div>
-  <div id="aircraftList" class="aircraft-list"><div class="empty-state"><span>✈</span><b>Nenhuma busca realizada</b><p>Use sua localização ou pesquise uma região para carregar aeronaves.</p></div></div>
+
+  <div class="panel-head compact">
+   <div>
+    <span class="section-kicker">TRÁFEGO DETECTADO</span>
+    <h2>Aeronaves <b id="listCount">0</b></h2>
+   </div>
+   <button id="sortBtn" class="small-btn">Mais próximas</button>
+  </div>
+
+  <div id="aircraftList" class="aircraft-list">
+   <div class="empty-state">
+    <span>✈</span>
+    <b>Nenhuma busca realizada</b>
+    <p>Use sua localização ou pesquise uma região para carregar aeronaves.</p>
+   </div>
+  </div>
+
  </aside>
+
 </section>
+
 <section class="ar-section panel">
- <div class="ar-copy"><span class="section-kicker">EXPERIÊNCIA IMERSIVA</span><h2>Olhe para o céu.<br><em>Descubra quem está voando.</em></h2><p>Use a câmera traseira e os sensores do celular para alinhar a direção da câmera com as posições de aeronaves recebidas pelo radar.</p><ul><li>Localização e câmera opcionais</li><li>Cartões aparecem quando há correspondência direcional</li><li>Compatível com navegadores móveis que oferecem os sensores necessários</li></ul><button id="startAr" class="btn btn-primary">▣ Iniciar Radar AR</button></div>
- <div class="ar-preview"><div class="ar-crosshair">＋</div><div class="ar-tag"><span class="live-dot"></span> MODO AR</div><div class="ar-caption">Aponte a câmera para o céu</div><div class="ar-plane">✈</div></div>
+
+ <div class="ar-copy">
+
+  <span class="section-kicker">EXPERIÊNCIA IMERSIVA</span>
+
+  <h2>Olhe para o céu.<br><em>Descubra quem está voando.</em></h2>
+
+  <p>
+   Use a câmera traseira e os sensores do celular para alinhar a direção da câmera com as posições de aeronaves recebidas pelo radar.
+  </p>
+
+  <ul>
+   <li>Localização e câmera opcionais</li>
+   <li>Cartões aparecem quando há correspondência direcional</li>
+   <li>Compatível com navegadores móveis que oferecem os sensores necessários</li>
+  </ul>
+
+  <button id="startAr" class="btn btn-primary">▣ Iniciar Radar AR</button>
+
+ </div>
+
+ <div class="ar-preview">
+  <div class="ar-crosshair">＋</div>
+  <div class="ar-tag"><span class="live-dot"></span> MODO AR</div>
+  <div class="ar-caption">Aponte a câmera para o céu</div>
+  <div class="ar-plane">✈</div>
+ </div>
+
 </section>
-<section class="notice"><span>ⓘ</span><p><b>Sobre os dados:</b> posições ADS-B dependem de receptores terrestres e podem ter lacunas. Origem, destino, fotos e previsão de chegada só aparecem quando uma fonte externa fornece informação compatível. O radar não é instrumento de navegação.</p></section>
+
+<section class="notice">
+ <span>ⓘ</span>
+ <p>
+  <b>Sobre os dados:</b> posições ADS-B dependem de receptores terrestres e podem ter lacunas. Origem, destino, fotos e previsão de chegada só aparecem quando uma fonte externa fornece informação compatível. O radar não é instrumento de navegação.
+ </p>
+</section>
+
 </main>
-<footer><span>SKYRADAR © 2026</span><span>Dados de voo: ADSB.lol · Mapa: OpenStreetMap</span><span>Projeto pessoal</span></footer>
+
+<footer>
+ <span>SKYRADAR © 2026</span>
+ <span>Dados de voo: ADSB.lol · Mapa: OpenStreetMap</span>
+ <span>Projeto pessoal</span>
+</footer>
+
 </div>
+
 <div id="arOverlay" class="ar-overlay hidden">
- <div class="ar-top"><button id="closeAr" class="round-btn">✕</button><div><b>SKYRADAR AR</b><small id="arStatus">Preparando câmera…</small></div><span class="ar-live"><i></i> LIVE</span></div>
- <video id="camera" autoplay muted playsinline></video><div class="ar-reticle"><span></span></div>
- <div id="arCards" class="ar-cards"><div class="ar-empty">Aponte para o céu e mova o celular lentamente.</div></div>
- <div class="ar-bottom"><button id="arMapBtn" class="btn btn-primary">Abrir no mapa</button><small>Usa bússola e inclinação do celular · aponte para o céu, não para o chão</small></div>
+
+ <div class="ar-top">
+  <button id="closeAr" class="round-btn">✕</button>
+
+  <div>
+   <b>SKYRADAR AR</b>
+   <small id="arStatus">Preparando câmera…</small>
+  </div>
+
+  <span class="ar-live"><i></i> LIVE</span>
+ </div>
+
+ <video id="camera" autoplay muted playsinline></video>
+
+ <div class="ar-reticle">
+  <span></span>
+ </div>
+
+ <div id="arCards" class="ar-cards">
+  <div class="ar-empty">Aponte para o céu e mova o celular lentamente.</div>
+ </div>
+
+ <div class="ar-bottom">
+  <button id="arMapBtn" class="btn btn-primary">Abrir no mapa</button>
+  <small>Usa bússola e inclinação do celular · aponte para o céu, não para o chão</small>
+ </div>
+
 </div>
-<div id="detailModal" class="modal hidden"><div class="modal-backdrop" id="modalBackdrop"></div><div class="detail-card"><button class="modal-close" id="closeDetail">✕</button><div id="detailContent"></div></div></div>
-<div id="passwordModal" class="modal hidden"><div class="modal-backdrop" id="passwordBackdrop"></div><div class="settings-card"><button class="modal-close" id="closeSettings">✕</button><span class="section-kicker">CONFIGURAÇÕES</span><h2>Acesso privado</h2><p>Se o administrador configurou SITE_PASSWORD na Vercel, informe-a aqui.</p><input id="sitePassword" type="password" placeholder="Senha do site"><button class="btn btn-primary" id="savePassword">Salvar senha nesta sessão</button><p class="hint">Sem senha configurada no servidor, este campo não é necessário.</p></div></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script src="/app.js"></script>
-</body></html>
+
+<div id="detailModal" class="modal hidden">
+ <div class="modal-backdrop" id="modalBackdrop"></div>
+
+ <div class="detail-card">
+  <button class="modal-close" id="closeDetail">✕</button>
+  <div id="detailContent"></div>
+ </div>
+</div>
+
+<div id="passwordModal" class="modal hidden">
+ <div class="modal-backdrop" id="passwordBackdrop"></div>
+
+ <div class="settings-card">
+  <button class="modal-close" id="closeSettings">✕</button>
+
+  <span class="section-kicker">CONFIGURAÇÕES</span>
+  <h2>Acesso privado</h2>
+
+  <p>Se o administrador configurou SITE_PASSWORD na Vercel, informe-a aqui.</p>
+
+  <input id="sitePassword" type="password" placeholder="Senha do site">
+
+  <button class="btn btn-primary" id="savePassword">
+   Salvar senha nesta sessão
+  </button>
+
+  <p class="hint">Sem senha configurada no servidor, este campo não é necessário.</p>
+ </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/app.js"></script>
+
+</body>
+</html>

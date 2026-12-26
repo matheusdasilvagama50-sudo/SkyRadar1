@@ -172,7 +172,6 @@ function updateTrail(a) {
       last.lat, last.lon, a.lat, a.lon
     );
 
-    // Evita acumular pequenas oscilações do sinal GPS.
     if (distance < 0.08) return;
   }
 
@@ -249,7 +248,6 @@ function renderMap() {
     updateTrail(a);
   });
 
-  // Remove aeronaves que deixaram de aparecer na consulta.
   for (const [id, marker] of markers) {
     if (!currentIds.has(id)) {
       map.removeLayer(marker);
@@ -275,6 +273,7 @@ function startAnimation() {
 
     for (const [id, data] of motion) {
       const marker = markers.get(id);
+
       if (!marker) {
         motion.delete(id);
         continue;
@@ -285,7 +284,6 @@ function startAnimation() {
         (now - data.start) / data.duration
       );
 
-      // Suavização da movimentação.
       const eased = progress * progress * (3 - 2 * progress);
 
       const lat = data.from.lat +
@@ -524,29 +522,12 @@ function renderList() {
   });
 
   hydratePhotoImages(list);
-  resolveAirlines(arr.slice(0, 35));
 }
 
 async function resolveAirlines(items) {
-  const pending = items.filter(a =>
-    !a.airlineResolved &&
-    airlineGuess(a) === "Companhia não identificada" &&
-    a.callsign &&
-    !a.airlineLookupStarted
-  );
-
-  pending.forEach(a => a.airlineLookupStarted = true);
-
-  if (!pending.length) return;
-
-  await Promise.all(pending.map(async a => {
-    const r = await getRoute(a);
-    const name = r?.airline?.name || r?.airline?.name_english;
-
-    if (name) a.airlineResolved = String(name);
-  }));
-
-  if (pending.some(a => a.airlineResolved)) renderList();
+  // Não consulta a Aviationstack automaticamente para cada avião.
+  // Isso preserva o limite mensal do plano gratuito.
+  return;
 }
 
 async function loadArea(
@@ -883,23 +864,34 @@ function etaText(a, dest) {
   })}`;
 }
 
+// Consulta a Aviationstack somente quando os detalhes são abertos.
 async function getRoute(a) {
-  if (!a.callsign) return null;
+  const flight = String(a.callsign || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
 
-  if (routeCache.has(a.callsign)) {
-    return routeCache.get(a.callsign);
+  if (!flight) return null;
+
+  const key = `${a.hex || a.registration || ""}:${flight}`;
+
+  if (routeCache.has(key)) {
+    return routeCache.get(key);
   }
 
   try {
     const d = await api(
-      `/api/route?callsign=${encodeURIComponent(a.callsign)}`
+      `/api/aviationstack?flight=${encodeURIComponent(flight)}`
     );
 
-    routeCache.set(a.callsign, d.route || null);
+    const route = d.found ? d.route : null;
 
-    return d.route || null;
+    routeCache.set(key, route);
 
-  } catch {
+    return route;
+
+  } catch (error) {
+    console.error("Erro ao consultar rota:", error);
     return null;
   }
 }
@@ -1261,11 +1253,7 @@ async function showDetails(a) {
       route.airline?.name_english ||
       company;
 
-    const logoName = route.airline?.name
-      ? String(route.airline.name)
-      : airline;
-
-    $(".detail-title").textContent = logoName;
+    $(".detail-title").textContent = airline;
 
     $("#originValue").textContent = airportText(route.origin);
     $("#destValue").textContent = airportText(route.destination);
@@ -1276,6 +1264,9 @@ async function showDetails(a) {
     if (!drawn) {
       $("#routeNote").textContent =
         "A fonte informou os aeroportos, mas não forneceu coordenadas válidas para desenhar a rota no mapa.";
+    } else {
+      $("#routeNote").textContent =
+        "Rota informada pela Aviationstack. A linha representa a ligação entre os aeroportos, não o trajeto real percorrido pela aeronave.";
     }
 
   } else {
@@ -1284,7 +1275,7 @@ async function showDetails(a) {
     $("#etaValue").textContent = "Sem dados suficientes";
 
     $("#routeNote").textContent =
-      "A fonte não forneceu rota para este callsign. Isso é comum em voos privados, regionais ou sem plano de voo público.";
+      "A Aviationstack não forneceu uma rota para este voo. Não será desenhada uma rota inventada.";
   }
 }
 
